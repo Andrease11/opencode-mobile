@@ -1,6 +1,6 @@
 <resources>
-    <string name="settings_session_attention">Requiere atención y Todas</string>
-    <string name="settings_session_attention_sub">La lista ofrece Requiere atención, Todas y Revisar; desactivada, muestra cada sesión sin más</string>
+    <string name="settings_session_attention">Esperando tu respuesta</string>
+    <string name="settings_session_attention_sub">La campana muestra primero los permisos y las preguntas pendientes y luego las respuestas sin leer.</string>
     <string name="settings_session_list_view">Sesiones mostradas</string>
     <string name="settings_session_list_view_attention">Requiere atención</string>
     <string name="settings_session_list_view_all">Todas</string>

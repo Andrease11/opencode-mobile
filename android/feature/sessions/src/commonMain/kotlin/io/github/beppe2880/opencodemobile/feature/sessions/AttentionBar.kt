@@ -1,17 +1,29 @@
 package io.github.beppe2880.opencodemobile.feature.sessions
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -24,11 +36,14 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcButtonVariant
 import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSegment
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSegmentedControl
+import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
+import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.Res
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_empty_message
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_empty_project_message
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_empty_title
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_group_waiting
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_show_all
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_start
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_start_description
@@ -39,10 +54,7 @@ import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_cl
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Needs attention or All, always in sight above the list, with the count of what needs the user;
- * the quick review starts from here while something does.
- */
+/** All only surfaces blocked sessions. The expanded list remains available in Settings. */
 @Composable
 internal fun AttentionBar(
     state: SessionsState,

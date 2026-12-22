@@ -278,7 +278,7 @@ class PreferencesRepositoriesTest {
     }
 
     @Test
-    fun `needs attention starts off once for every install and keeps a later choice`() = runBlocking {
+    fun `fresh installs get the waiting bell while legacy installs keep the migration and later choice`() = runBlocking {
         fun open(prefs: InMemoryPreferences) = PreferencesSettingsRepository(SharedPreferencesSettings(prefs)).settings.value
 
         // Turned on by an earlier version: off once.
@@ -287,8 +287,9 @@ class PreferencesRepositoriesTest {
         assertFalse(open(enabled).sessionAttention)
         assertFalse(open(enabled).sessionAttention)
 
-        // A fresh install starts off too.
-        assertFalse(open(InMemoryPreferences()).sessionAttention)
+        val fresh = open(InMemoryPreferences())
+        assertTrue(fresh.sessionAttention)
+        assertEquals(SessionListView.All, fresh.sessionListView)
 
         // Turned on again after the reset: it stays on, also across restarts.
         PreferencesSettingsRepository(SharedPreferencesSettings(enabled)).update { it.copy(sessionAttention = true) }

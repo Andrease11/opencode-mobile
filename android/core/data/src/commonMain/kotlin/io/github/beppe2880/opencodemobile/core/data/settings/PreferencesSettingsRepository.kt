@@ -184,12 +184,12 @@ internal class PreferencesSettingsRepository(
     }
 
     /**
-     * Needs attention and All stays hidden until its design is settled (#477). Builds that showed it
-     * by default stored it as on, so every install starts with it off once; a later choice is kept.
+     * Legacy builds stored the expanded view as on. Keep their one-time reset, but let a fresh
+     * install use the waiting bell and respect any later explicit preference.
      */
     private fun resetSessionAttention() {
         if (prefs.getInt(KEY_SESSION_ATTENTION_RESET, 0) >= SESSION_ATTENTION_RESET_VERSION) return
-        prefs.remove(KEY_SESSION_ATTENTION)
+        if (prefs.hasKey(KEY_SESSION_ATTENTION)) prefs.putBoolean(KEY_SESSION_ATTENTION, false)
         prefs.putInt(KEY_SESSION_ATTENTION_RESET, SESSION_ATTENTION_RESET_VERSION)
     }
 

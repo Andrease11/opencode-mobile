@@ -34,7 +34,7 @@
     <string name="review_queue_open">打开聊天</string>
     <string name="review_queue_answer">打开以回答</string>
     <string name="review_queue_swipe_hint">滑动以标为已读或留待稍后</string>
-    <string name="review_queue_swipe_hint_waiting">滑动以留待稍后</string>
+    <string name="review_queue_swipe_hint_waiting">← 保留提醒   ·   移出卡片堆 →</string>
     <string name="review_queue_done_title">查看完成</string>
     <string name="review_queue_done_message">你查看的每个会话都已处理或留待稍后。</string>
     <plurals name="review_queue_done_read">
@@ -51,4 +51,10 @@
         <item quantity="other">查看留待稍后的 %1$d 个会话</item>
     </plurals>
     <string name="review_queue_mark_read_failed">无法将会话标为已读，它仍为未读。</string>
+    <string name="review_queue_allow">允许一次</string>
+    <string name="review_queue_reject">拒绝</string>
+    <string name="review_queue_send">发送回答</string>
+    <string name="review_queue_message_send">发送</string>
+    <string name="review_queue_message">发消息到聊天…</string>
+    <string name="review_queue_dismiss">移出卡片堆</string>
 </resources>

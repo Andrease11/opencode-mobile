@@ -8,10 +8,12 @@ import io.github.beppe2880.opencodemobile.core.domain.DraftRepository
 import io.github.beppe2880.opencodemobile.core.domain.EventRepository
 import io.github.beppe2880.opencodemobile.core.domain.FolderPreferences
 import io.github.beppe2880.opencodemobile.core.domain.Form
+import io.github.beppe2880.opencodemobile.core.domain.FormAnswer
 import io.github.beppe2880.opencodemobile.core.domain.MutedSessionRepository
 import io.github.beppe2880.opencodemobile.core.domain.NewChatModel
 import io.github.beppe2880.opencodemobile.core.domain.OpenCodeError
 import io.github.beppe2880.opencodemobile.core.domain.PendingShare
+import io.github.beppe2880.opencodemobile.core.domain.PermissionDecision
 import io.github.beppe2880.opencodemobile.core.domain.PermissionRequest
 import io.github.beppe2880.opencodemobile.core.domain.PinnedSessionRepository
 import io.github.beppe2880.opencodemobile.core.domain.Project
@@ -380,6 +382,18 @@ class SessionsViewModel(
             }
             is SessionsEvent.SetListView -> setListView(event.view)
             SessionsEvent.StartReview -> startReview()
+            is SessionsEvent.ReplyFromReview -> replyFromReview(event)
+            is SessionsEvent.ReviewDraft -> updateState { state ->
+                val review = state.review ?: return@updateState state
+                if (review.current != event.sessionId || review.replying != null) return@updateState state
+                val key = event.sessionId to event.formId
+                state.copy(review = review.copy(drafts = review.drafts + (key to event.text)))
+            }
+            is SessionsEvent.ReviewDismiss -> {
+                if (event.sessionId in currentState.waiting && decide(event.sessionId, ReviewAction.Dismissed)) {
+                    updateState { it.copy(dismissedWaiting = it.dismissedWaiting + event.sessionId) }
+                }
+            }
             is SessionsEvent.ReviewMarkRead -> reviewMarkRead(event.sessionId)
             is SessionsEvent.ReviewLater -> decide(event.sessionId, ReviewAction.Later)
             is SessionsEvent.ReviewOpen -> if (decide(event.sessionId, ReviewAction.Opened)) onEvent(SessionsEvent.Open(event.sessionId))
@@ -526,6 +540,7 @@ class SessionsViewModel(
                 running = emptySet(),
                 work = emptyMap(),
                 waiting = emptyMap(),
+                dismissedWaiting = emptySet(),
                 provisional = false,
                 loading = id != null,
                 refreshing = false,
@@ -677,6 +692,11 @@ class SessionsViewModel(
     }
 
     private fun onServerEvent(event: ServerEvent) {
+        if (event is ServerEvent.PermissionChanged || event is ServerEvent.FormsChanged || event is ServerEvent.ExecutionEnded) {
+            val id = (event as ServerEvent.SessionScoped).sessionId
+            val root = rootOf(id) ?: id
+            if (root in currentState.dismissedWaiting) updateState { it.copy(dismissedWaiting = it.dismissedWaiting - root) }
+        }
         when (event) {
             ServerEvent.Connected -> onStreamConnected()
             is ServerEvent.ExecutionStarted -> {
@@ -1567,6 +1587,7 @@ class SessionsViewModel(
     /** The listed sessions that need the user now, in the order of the Needs attention view. */
     private fun attentionNow(): List<Pair<Session, AttentionReason>> = currentState.let { s ->
         attentionSessions(sessionList.withPendingReads(), clock(), zone, s.filters, s.waiting, s.unreadSessions, s.manualUnread)
+            .filterNot { (session, reason) -> reason != AttentionReason.Unread && session.id in s.dismissedWaiting }
     }
 
     private fun startReview() {
@@ -1580,10 +1601,69 @@ class SessionsViewModel(
     /** Records [action] for the review card of [sessionId]; false when it is not a card to decide. */
     private fun decide(sessionId: String, action: ReviewAction): Boolean {
         val review = currentState.review ?: return false
-        if (sessionId !in review.pending) return false
+        if (sessionId !in review.pending || review.replying != null) return false
         updateState { it.copy(review = review.decide(sessionId, action)) }
         loadReviewDetails()
         return true
+    }
+
+    private fun replyFromReview(event: SessionsEvent.ReplyFromReview) {
+        val server = serverId ?: return
+        val id = event.sessionId
+        val review = currentState.review ?: return
+        val detail = review.details[id] ?: return
+        if (review.current != id || review.replying != null || detail.loading) return
+        val write = event.reply as? ReviewReply.Write
+        val message = write != null && write.form == null
+        if (!message && (id !in currentState.waiting || detail.requests != 1)) return
+        val submit: suspend () -> Result<Unit> = when (val reply = event.reply) {
+            is ReviewReply.Write -> {
+                val text = reply.text.trim()
+                val form = reply.form
+                if (text.isEmpty() || form != detail.writableForm(id)) return
+                if (form == null) {
+                    suspend { chat.prompt(id, text) }
+                } else {
+                    val field = form.quickField() ?: return
+                    suspend { chat.replyForm(id, form.id, mapOf(field.key to FormAnswer.Text(text))) }
+                }
+            }
+            is ReviewReply.Permission -> {
+                if (detail.permission != reply.request || reply.request.sessionId != id) return
+                val decision = if (reply.allowOnce) PermissionDecision.Once else PermissionDecision.Reject
+                suspend { chat.replyPermission(id, reply.request.id, decision) }
+            }
+            is ReviewReply.Choice -> {
+                if (detail.question != reply.form || reply.form.sessionId != id) return
+                val field = reply.form.quickField() ?: return
+                if (reply.option !in field.options) return
+                val answers = mapOf(field.key to FormAnswer.Text(reply.option.value))
+                suspend { chat.replyForm(id, reply.form.id, answers) }
+            }
+        }
+        if (servers.activeServer.value?.id != server) return
+        updateState { it.copy(review = review.copy(replying = id)) }
+        viewModelScope.launch {
+            if (serverId != server || servers.activeServer.value?.id != server) return@launch
+            val result = submit()
+            if (serverId != server) return@launch
+            updateState { state ->
+                val active = state.review ?: return@updateState state
+                if (active.replying != id) return@updateState state
+                val ready = active.copy(replying = null)
+                val sent = ready.copy(drafts = ready.drafts - (id to write?.form?.id))
+                state.copy(
+                    review = when {
+                        result.isFailure -> ready.copy(details = ready.details - id)
+                        message && id in state.waiting -> sent
+                        else -> sent.decide(id, ReviewAction.Answered)
+                    },
+                )
+            }
+            result.exceptionOrNull()?.let { sendEffect(SessionsEffect.ShowMessage(it.toUiText())) }
+            requestWaiting(setOf(id))
+            loadReviewDetails()
+        }
     }
 
     private fun syncReview() {
@@ -1657,6 +1737,9 @@ class SessionsViewModel(
     private fun reviewUndo() {
         val review = currentState.review ?: return
         val (back, step) = review.undo() ?: return
+        if (step.action == ReviewAction.Dismissed) {
+            updateState { it.copy(dismissedWaiting = it.dismissedWaiting - step.sessionId) }
+        }
         if (step.action == ReviewAction.Read) {
             val held = pendingReads.remove(step.sessionId)
             held?.job?.cancel()
@@ -1690,7 +1773,7 @@ class SessionsViewModel(
     /**
      * The last exchange of [session], from the stored chat when it is current, else read like the chat
      * does; and, when it waits for the user, its first request, from the shared state or the server.
-     * Only read: nothing is answered or dismissed here.
+     * Loading the preview never answers or dismisses a request.
      */
     private suspend fun reviewDetail(session: Session, reason: AttentionReason?): ReviewDetail {
         var permission: PermissionRequest? = null

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
@@ -67,7 +69,6 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -81,7 +82,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.beppe2880.opencodemobile.core.domain.Form
 import io.github.beppe2880.opencodemobile.core.domain.FormField
@@ -91,10 +91,12 @@ import io.github.beppe2880.opencodemobile.core.domain.SessionOutcome
 import io.github.beppe2880.opencodemobile.core.ui.components.OcBadge
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButton
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButtonVariant
+import io.github.beppe2880.opencodemobile.core.ui.components.OcConfirmDialog
 import io.github.beppe2880.opencodemobile.core.ui.components.OcIconButton
 import io.github.beppe2880.opencodemobile.core.ui.components.OcProjectAvatar
 import io.github.beppe2880.opencodemobile.core.ui.components.OcPulsingDot
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSkeleton
+import io.github.beppe2880.opencodemobile.core.ui.components.OcTextField
 import io.github.beppe2880.opencodemobile.core.ui.components.OcTopBar
 import io.github.beppe2880.opencodemobile.core.ui.markdown.OcMarkdown
 import io.github.beppe2880.opencodemobile.core.ui.markdown.rememberMarkdownCache
@@ -106,9 +108,11 @@ import io.github.beppe2880.opencodemobile.core.ui.theme.OcStateColors
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.Res
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_again
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_allow
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_answer
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_back
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_close
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_dismiss
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_done_later
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_done_message
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_done_opened
@@ -116,6 +120,8 @@ import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queu
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_done_title
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_later
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_mark_read
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_message
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_message_send
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_more_requests
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_no_preview
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_open
@@ -125,8 +131,10 @@ import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queu
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_prompt_label
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_question_hint
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_reason_unread
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_reject
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_remaining
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_reply_label
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_send
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_swipe_hint
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_swipe_hint_waiting
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_title
@@ -145,9 +153,7 @@ import kotlin.math.sign
 
 /**
  * The quick review over the session list: one card per session that needs the user, the next one
- * peeking under it. A swipe or a button marks the card read or leaves it for later; a card waiting
- * for a permission or an answer can only be left for later or opened, so nothing is ever approved,
- * rejected or dismissed from here.
+ * peeking under it. Swipes manage the local stack; only explicit actions send replies.
  */
 @Composable
 internal fun ReviewQueueScreen(
@@ -170,7 +176,7 @@ internal fun ReviewQueueScreen(
 @Composable
 private fun ReviewQueueContent(review: ReviewState, state: SessionsState, onEvent: (SessionsEvent) -> Unit, now: Long) {
     val c = OcTheme.colors
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).imePadding()) {
         OcTopBar(
             title = stringResource(Res.string.review_queue_title),
             subtitle = if (review.done) null else pluralStringResource(Res.plurals.review_queue_remaining, review.remaining, review.remaining),
@@ -238,23 +244,22 @@ private fun CardStack(
 ) {
     val reason = review.reasons[current] ?: AttentionReason.Unread
     val waiting = reason != AttentionReason.Unread
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
     // A new card starts centered; the one that left is gone with its key.
     val offset = remember(current) { Animatable(0f) }
     var leaving by remember(current) { mutableStateOf(false) }
     var widthPx by remember { mutableIntStateOf(1) }
-    val endward = if (rtl) -offset.value else offset.value
+    val endward = offset.value
 
     fun act(exit: Exit) {
-        if (leaving) return
+        if (leaving || review.replying != null) return
         leaving = true
         val event = when {
             exit == Exit.End && !waiting -> SessionsEvent.ReviewMarkRead(current)
+            exit == Exit.End -> SessionsEvent.ReviewDismiss(current)
             else -> SessionsEvent.ReviewLater(current)
         }
-        // Physical direction: the end is on the left in right-to-left layouts.
-        val toward = (if (exit == Exit.End) 1f else -1f) * (if (rtl) -1f else 1f)
+        val toward = if (exit == Exit.End) 1f else -1f
         scope.launch {
             offset.animateTo(toward * widthPx * 1.2f, tween(EXIT_MS))
             onEvent(event)
@@ -276,7 +281,8 @@ private fun CardStack(
                 .fillMaxWidth()
                 .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
                 // Before the card's content: a code block that scrolls sideways must not take the swipe.
-                .pointerInput(current) {
+                .pointerInput(current, review.replying) {
+                    if (review.replying != null) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         val velocity = VelocityTracker()
@@ -304,7 +310,7 @@ private fun CardStack(
                             val fling = velocity.calculateVelocity().x
                             val flung = abs(fling) > FLING_VELOCITY && sign(fling) == sign(moved)
                             if (abs(moved) > widthPx * SWIPE_SHARE || flung) {
-                                onExit(if ((moved > 0) != rtl) Exit.End else Exit.Start)
+                                onExit(if (moved > 0) Exit.End else Exit.Start)
                             } else {
                                 scope.launch { offset.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
                             }
@@ -338,7 +344,7 @@ private fun CardStack(
                 }
             }
             review.sessions[current]?.let { session ->
-                val markRead = stringResource(Res.string.review_queue_mark_read)
+                val markRead = stringResource(if (waiting) Res.string.review_queue_dismiss else Res.string.review_queue_mark_read)
                 val later = stringResource(Res.string.review_queue_later)
                 val openLabel = stringResource(if (waiting) Res.string.review_queue_answer else Res.string.review_queue_open)
                 key(current) {
@@ -349,7 +355,7 @@ private fun CardStack(
                             .graphicsLayer { rotationZ = (offset.value / widthPx) * MAX_TILT }
                             .semantics {
                                 customActions = listOfNotNull(
-                                    CustomAccessibilityAction(markRead) { act(Exit.End); true }.takeIf { !waiting },
+                                    CustomAccessibilityAction(markRead) { act(Exit.End); true },
                                     CustomAccessibilityAction(later) { act(Exit.Start); true },
                                     CustomAccessibilityAction(openLabel) { open(); true },
                                 )
@@ -360,6 +366,7 @@ private fun CardStack(
                             session = session,
                             reason = reason,
                             detail = review.details[current],
+                            onReply = { onEvent(SessionsEvent.ReplyFromReview(current, it)) },
                             state = state,
                             now = now,
                             modifier = Modifier.fillMaxSize(),
@@ -375,7 +382,35 @@ private fun CardStack(
             color = OcTheme.colors.textFaint,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
-        ReviewActions(waiting = waiting, enabled = !leaving, onLater = { act(Exit.Start) }, onOpen = open, onMarkRead = { act(Exit.End) })
+        review.details[current]?.takeUnless { it.loading }?.let { detail ->
+            val form = detail.writableForm(current)
+            val draft = review.drafts[current to form?.id].orEmpty()
+            val enabled = !leaving && review.replying == null
+            key(current, form?.id) {
+                OcTextField(
+                    value = draft,
+                    onValueChange = { onEvent(SessionsEvent.ReviewDraft(current, form?.id, it)) },
+                    placeholder = stringResource(if (form == null) Res.string.review_queue_message else Res.string.review_queue_send),
+                    enabled = enabled,
+                    singleLine = false,
+                    maxLines = 3,
+                    modifier = Modifier.testTag("review_composer"),
+                    trailingIcon = {
+                        OcIconButton(
+                            icon = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = stringResource(if (form == null) Res.string.review_queue_message_send else Res.string.review_queue_send),
+                            enabled = enabled && draft.isNotBlank(),
+                            tint = OcTheme.colors.textAccent,
+                            onClick = { onEvent(SessionsEvent.ReplyFromReview(current, ReviewReply.Write(draft, form))) },
+                            modifier = Modifier.testTag("review_send"),
+                        )
+                    },
+                )
+            }
+        }
+        ReviewActions(waiting = waiting, enabled = !leaving && review.replying == null, onLater = {
+            act(Exit.Start)
+        }, onOpen = open, onMarkRead = { act(Exit.End) })
     }
 }
 
@@ -398,13 +433,19 @@ private fun SwipeHint(towardEnd: Float, waiting: Boolean) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(OcSpacing.xs)) {
             Icon(
-                if (read) Icons.Outlined.Drafts else Icons.Outlined.Schedule,
+                if (read) Icons.Outlined.Drafts else if (end) Icons.Outlined.Close else Icons.Outlined.Schedule,
                 contentDescription = null,
                 tint = if (read) c.info.fg else c.iconBase,
                 modifier = Modifier.size(28.dp),
             )
             Text(
-                stringResource(if (read) Res.string.review_queue_mark_read else Res.string.review_queue_later),
+                stringResource(
+                    when {
+                        read -> Res.string.review_queue_mark_read
+                        end -> Res.string.review_queue_dismiss
+                        else -> Res.string.review_queue_later
+                    },
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (read) c.info.fg else c.textBase,
             )
@@ -415,7 +456,7 @@ private fun SwipeHint(towardEnd: Float, waiting: Boolean) {
 /** Later and the card's main action side by side; Open chat under them for unread cards, so no label is cut. */
 @Composable
 private fun ReviewActions(waiting: Boolean, enabled: Boolean, onLater: () -> Unit, onOpen: () -> Unit, onMarkRead: () -> Unit) {
-    val openLabel = stringResource(if (waiting) Res.string.review_queue_answer else Res.string.review_queue_open)
+    val openLabel = stringResource(Res.string.review_queue_open)
     val later = @Composable { modifier: Modifier ->
         OcButton(
             text = stringResource(Res.string.review_queue_later),
@@ -486,6 +527,7 @@ private fun ReviewCard(
     modifier: Modifier = Modifier,
     /** Under the current card: not read out, since only the current card can be acted on. */
     hidden: Boolean = false,
+    onReply: ((ReviewReply) -> Unit)? = null,
 ) {
     val c = OcTheme.colors
     val shape = RoundedCornerShape(OcRadius.xl)
@@ -534,8 +576,24 @@ private fun ReviewCard(
         when {
             detail == null || detail.loading -> DetailSkeleton()
             else -> {
-                detail.permission?.let { PermissionSummary(it, detail.requests) }
-                if (detail.permission == null) detail.question?.let { QuestionSummary(it, detail.requests) }
+                val quick = onReply != null && detail.requests == 1
+                val context = listOf(state.serverName, session.directoryName, session.displayTitle()).joinToString(" · ")
+                val enabled = state.review?.replying == null
+                detail.permission?.let {
+                    if (quick && it.sessionId == session.id) {
+                        QuickPermission(it, context, enabled, checkNotNull(onReply))
+                    } else {
+                        PermissionSummary(it, detail.requests)
+                    }
+                }
+                if (detail.permission == null) detail.question?.let {
+                    val field = it.quickField()
+                    if (quick && it.sessionId == session.id && field != null) {
+                        QuickQuestion(it, field, context, enabled, checkNotNull(onReply))
+                    } else {
+                        QuestionSummary(it, detail.requests)
+                    }
+                }
                 detail.prompt?.let { prompt ->
                     Labeled(stringResource(Res.string.review_queue_prompt_label)) {
                         Text(prompt, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -574,7 +632,75 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
     }
 }
 
-/** The request in words, read only: the chat is where it is allowed or rejected. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickPermission(request: PermissionRequest, context: String, enabled: Boolean, onReply: (ReviewReply) -> Unit) {
+    val title = stringResource(Res.string.review_queue_permission_label, request.action)
+    val allow = stringResource(Res.string.review_queue_allow)
+    val reject = stringResource(Res.string.review_queue_reject)
+    var pending by remember(request) { mutableStateOf<ReviewReply.Permission?>(null) }
+    val body = (request.resources + listOfNotNull(request.message)).joinToString("\n")
+    RequestBox(Icons.Outlined.Shield, OcTheme.colors.warning, title) {
+        request.resources.forEach { Text(it, style = OcTheme.mono.codeSmall, color = OcTheme.colors.textBase) }
+        request.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = OcTheme.colors.textMuted) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(OcSpacing.sm), verticalArrangement = Arrangement.spacedBy(OcSpacing.xs)) {
+            OcButton(
+                text = reject,
+                variant = OcButtonVariant.Secondary,
+                enabled = enabled,
+                onClick = { pending = ReviewReply.Permission(request, false) },
+                modifier = Modifier.testTag("review_reject"),
+            )
+            OcButton(
+                text = allow,
+                enabled = enabled,
+                onClick = { pending = ReviewReply.Permission(request, true) },
+                modifier = Modifier.testTag("review_allow_once"),
+            )
+        }
+    }
+    pending?.let { reply ->
+        OcConfirmDialog(
+            title = title,
+            text = "$context\n\n$body",
+            confirmLabel = if (reply.allowOnce) allow else reject,
+            destructive = !reply.allowOnce,
+            onConfirm = { pending = null; onReply(reply) },
+            onDismiss = { pending = null },
+            testTagPrefix = "review_permission",
+        )
+    }
+}
+
+@Composable
+private fun QuickQuestion(form: Form, field: FormField.Text, context: String, enabled: Boolean, onReply: (ReviewReply) -> Unit) {
+    var pending by remember(form) { mutableStateOf<ReviewReply.Choice?>(null) }
+    val title = field.title ?: form.title
+    RequestBox(Icons.AutoMirrored.Outlined.HelpOutline, OcTheme.colors.warning, title) {
+        field.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = OcTheme.colors.textMuted) }
+        field.options.forEachIndexed { index, option ->
+            OcButton(
+                text = option.label,
+                onClick = { pending = ReviewReply.Choice(form, option) },
+                enabled = enabled,
+                variant = OcButtonVariant.Secondary,
+                modifier = Modifier.fillMaxWidth().testTag("review_choice_$index"),
+            )
+        }
+    }
+    pending?.let { reply ->
+        OcConfirmDialog(
+            title = title,
+            text = listOfNotNull(context, reply.option.label, reply.option.description).joinToString("\n\n"),
+            confirmLabel = stringResource(Res.string.review_queue_send),
+            onConfirm = { pending = null; onReply(reply) },
+            onDismiss = { pending = null },
+            testTagPrefix = "review_choice",
+        )
+    }
+}
+
+/** Multiple requests and subagent permissions need the full chat context. */
 @Composable
 private fun PermissionSummary(request: PermissionRequest, requests: Int) {
     val c = OcTheme.colors

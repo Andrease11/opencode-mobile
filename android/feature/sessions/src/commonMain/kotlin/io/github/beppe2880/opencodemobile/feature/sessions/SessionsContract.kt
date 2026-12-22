@@ -128,7 +128,7 @@ data class SessionsState(
     val filters: SessionFilters = SessionFilters(),
     /** Needs attention or every session; a search always looks through every session. */
     val listView: SessionListView = SessionListView.All,
-    /** Off in Settings (the default): the list shows every session plainly, without Needs attention, All or the review. */
+    /** When disabled, the list shows every session without review controls. */
     val attentionEnabled: Boolean = false,
     /** The quick review of the sessions that need the user; null when it is closed. */
     val review: ReviewState? = null,
@@ -145,6 +145,8 @@ data class SessionsState(
     val work: Map<String, RunningWork> = emptyMap(),
     /** Running sessions blocked on the user (their own requests or their subagents'). */
     val waiting: Map<String, SessionWaiting> = emptyMap(),
+    /** Hidden only from this server's review stack, never from the session rows. */
+    val dismissedWaiting: Set<String> = emptySet(),
     /**
      * What runs and waits is shown as last known and not confirmed yet: the event stream is down,
      * or the app just came back. The markers stay, dimmed, until the server answers.
@@ -192,7 +194,14 @@ data class SessionsState(
         attentionReason(session, waiting, unreadSessions, manualUnread) != null
 
     /** The listed sessions (project, filters and search applied) that need the user. */
-    val attentionCount: Int get() = groups.sumOf { group -> group.sessions.count(::needsAttention) }
+    val attentionSessions: List<Session> by lazy {
+        groups.asSequence().flatMap { it.sessions }.distinctBy { it.id }
+            .filter { needsAttention(it) && (it.id !in waiting || it.id !in dismissedWaiting) }
+            .sortedWith(compareBy<Session> { waiting[it.id]?.ordinal ?: Int.MAX_VALUE }.thenByDescending { it.updatedAt })
+            .toList()
+    }
+    val attentionCount: Int get() = attentionSessions.size
+    val waitingCount: Int get() = attentionSessions.count { it.id in waiting }
     val canSwitchServers: Boolean get() = savedServers.size > 1 && serverId != null
 
     /** Other connected servers where something runs or waits for the user. */
@@ -314,6 +323,9 @@ sealed interface SessionsEvent {
 
     /** Starts the quick review of the sessions that need the user, one card at a time. */
     data object StartReview : SessionsEvent
+    data class ReplyFromReview(val sessionId: String, val reply: ReviewReply) : SessionsEvent
+    data class ReviewDraft(val sessionId: String, val formId: String?, val text: String) : SessionsEvent
+    data class ReviewDismiss(val sessionId: String) : SessionsEvent
 
     /** Marks the card's session read (on the server, like opening it) and shows the next card. */
     data class ReviewMarkRead(val sessionId: String) : SessionsEvent

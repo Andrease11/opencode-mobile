@@ -49,7 +49,7 @@
     <string name="review_queue_open">فتح المحادثة</string>
     <string name="review_queue_answer">فتح للإجابة</string>
     <string name="review_queue_swipe_hint">اسحب لتعليمها كمقروءة أو تركها لوقت لاحق</string>
-    <string name="review_queue_swipe_hint_waiting">اسحب لتركها لوقت لاحق</string>
+    <string name="review_queue_swipe_hint_waiting">إزالة من المجموعة →   ·   ← إبقاء التنبيه</string>
     <string name="review_queue_done_title">اكتملت المراجعة</string>
     <string name="review_queue_done_message">كل جلسة راجعتها عولجت أو تُركت لوقت لاحق.</string>
     <plurals name="review_queue_done_read">
@@ -86,4 +86,10 @@
         <item quantity="other">مراجعة %1$d جلسة متروكة لوقت لاحق</item>
     </plurals>
     <string name="review_queue_mark_read_failed">تعذّر تعليم الجلسة كمقروءة؛ ستبقى غير مقروءة.</string>
+    <string name="review_queue_allow">السماح مرة واحدة</string>
+    <string name="review_queue_reject">رفض</string>
+    <string name="review_queue_send">إرسال الإجابة</string>
+    <string name="review_queue_message_send">إرسال</string>
+    <string name="review_queue_message">رسالة إلى المحادثة…</string>
+    <string name="review_queue_dismiss">إزالة من المجموعة</string>
 </resources>

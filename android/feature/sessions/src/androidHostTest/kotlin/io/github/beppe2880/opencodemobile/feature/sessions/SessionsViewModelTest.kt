@@ -12,6 +12,8 @@ import io.github.beppe2880.opencodemobile.core.domain.EventRepository
 import io.github.beppe2880.opencodemobile.core.domain.FolderListing
 import io.github.beppe2880.opencodemobile.core.domain.FolderPreferences
 import io.github.beppe2880.opencodemobile.core.domain.Form
+import io.github.beppe2880.opencodemobile.core.domain.FormAnswer
+import io.github.beppe2880.opencodemobile.core.domain.FormField
 import io.github.beppe2880.opencodemobile.core.domain.InMemoryMutedSessions
 import io.github.beppe2880.opencodemobile.core.domain.InMemoryPinnedSessions
 import io.github.beppe2880.opencodemobile.core.domain.InMemoryUnreadSessions
@@ -4179,7 +4181,7 @@ class SessionsViewModelTest {
 
     @Test
     fun `needs attention lists waiting sessions first, read or not, then unread ones, and All shows every session`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         val repository = FakeSessionRepository(
             listOf(
                 session("unread", now - hour, idleAt = 10, viewedAt = 5),
@@ -4210,8 +4212,8 @@ class SessionsViewModelTest {
     }
 
     @Test
-    fun `by default the list is plain even with a saved Needs attention view and a waiting session`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
+    fun `bell lists requests before unread replies and only confirms the current permission once`() = runTest(main.testDispatcher) {
+        settings.settings.value = AppSettings()
         val repository = FakeSessionRepository(
             listOf(
                 session("unread", now - hour, idleAt = 10, viewedAt = 5),
@@ -4225,19 +4227,82 @@ class SessionsViewModelTest {
         shown(vm) { advanceTimeBy(2_000) }
         advanceUntilIdle()
 
-        assertFalse(vm.state.value.attentionEnabled)
+        assertTrue(vm.state.value.attentionEnabled)
+        assertEquals(1, vm.state.value.waitingCount)
+        assertEquals(listOf("asking", "unread"), vm.state.value.attentionSessions.map { it.id })
         assertEquals(SessionListView.All, vm.state.value.listView)
         assertFalse(vm.state.value.showsAttention)
         assertTrue(vm.state.value.groups.none { it.bucket == DayBucket.Waiting })
         assertEquals(setOf("unread", "asking"), vm.state.value.ids().toSet())
         vm.onEvent(SessionsEvent.StartReview)
         advanceUntilIdle()
-        assertNull(vm.state.value.review)
+        val review = checkNotNull(vm.state.value.review)
+        assertEquals(listOf("asking", "unread"), review.queue)
+        val request = checkNotNull(review.details["asking"]?.permission)
+        fun allow(permission: PermissionRequest) = SessionsEvent.ReplyFromReview("asking", ReviewReply.Permission(permission, true))
+        vm.onEvent(allow(request.copy(id = "stale")))
+        advanceUntilIdle()
+        assertTrue(chat.replies.isEmpty())
+        vm.onEvent(allow(request))
+        vm.onEvent(allow(request))
+        advanceUntilIdle()
+        assertEquals(listOf("per"), chat.replies)
+        assertEquals("unread", vm.state.value.review!!.current)
+        assertFalse(vm.state.value.review!!.canUndo)
+        assertTrue(repository.viewedCalls.isEmpty())
+    }
+
+    @Test
+    fun `later keeps the bell while dismissal hides only the card and undo restores it`() = runTest(main.testDispatcher) {
+        val repository = FakeSessionRepository(listOf(session("asking", now - hour)))
+        repository.activeIds = setOf("asking")
+        chat.pendingPermissions = mapOf("asking" to listOf(PermissionRequest("p", "asking", "bash", listOf("pwd"), null, false)))
+        val vm = vm(repository)
+        advanceUntilIdle()
+        shown(vm) { advanceTimeBy(2_000) }
+        advanceUntilIdle()
+        vm.onEvent(SessionsEvent.StartReview)
+        advanceUntilIdle()
+        vm.onEvent(SessionsEvent.ReviewLater("asking"))
+        assertEquals(1, vm.state.value.waitingCount)
+        vm.onEvent(SessionsEvent.ReviewAgain)
+        advanceUntilIdle()
+        vm.onEvent(SessionsEvent.ReviewDismiss("asking"))
+        assertEquals(0, vm.state.value.waitingCount)
+        assertEquals(SessionWaiting.Permission, vm.state.value.waiting["asking"])
+        vm.onEvent(SessionsEvent.ReviewUndo)
+        assertEquals("asking", vm.state.value.review?.current)
+        assertEquals(1, vm.state.value.waitingCount)
+        vm.onEvent(SessionsEvent.ReplyFromReview("asking", ReviewReply.Write("check first", null)))
+        advanceUntilIdle()
+        assertEquals(listOf("asking" to "check first"), chat.prompts)
+        assertEquals("asking", vm.state.value.review?.current)
+        assertTrue(chat.replies.isEmpty())
+    }
+
+    @Test
+    fun `a free text review answer goes to its exact form rather than becoming a prompt`() = runTest(main.testDispatcher) {
+        val repository = FakeSessionRepository(listOf(session("asking", now - hour)))
+        repository.activeIds = setOf("asking")
+        val form = Form("f1", "asking", "Name?", listOf(FormField.Text("name")))
+        chat.pendingForms = mapOf("asking" to listOf(form))
+        val vm = vm(repository)
+        advanceUntilIdle()
+        shown(vm) { advanceTimeBy(2_000) }
+        advanceUntilIdle()
+        vm.onEvent(SessionsEvent.StartReview)
+        advanceUntilIdle()
+        vm.onEvent(SessionsEvent.ReplyFromReview("asking", ReviewReply.Write("stale", null)))
+        vm.onEvent(SessionsEvent.ReplyFromReview("asking", ReviewReply.Write("demo", form)))
+        advanceUntilIdle()
+        assertTrue(chat.prompts.isEmpty())
+        assertEquals(mapOf("name" to FormAnswer.Text("demo")), chat.answers["f1"])
+        assertTrue(vm.state.value.review!!.done)
     }
 
     @Test
     fun `switched off in Settings the list shows every session plainly and offers no review`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         val repository = FakeSessionRepository(
             listOf(session("unread", now - hour, idleAt = 10, viewedAt = 5), session("read", now - 2 * hour, idleAt = 10, viewedAt = 10)),
         )
@@ -4247,7 +4312,7 @@ class SessionsViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("unread"), vm.state.value.ids())
 
-        settings.settings.value = AppSettings(sessionAttention = false)
+        settings.settings.value = settings.settings.value.copy(sessionAttention = false)
         advanceUntilIdle()
 
         assertFalse(vm.state.value.attentionEnabled)
@@ -4261,14 +4326,14 @@ class SessionsViewModelTest {
         // The view chosen before stays saved for when the switch comes back on.
         assertEquals(SessionListView.NeedsAttention, settings.settings.value.sessionListView)
 
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = settings.settings.value.copy(sessionAttention = true)
         advanceUntilIdle()
         assertEquals(listOf("unread"), vm.state.value.ids())
     }
 
     @Test
     fun `a search looks through every session and an opened session stays listed until the list comes back`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         val repository = FakeSessionRepository(
             listOf(session("unread", now - hour, idleAt = 20, viewedAt = 5), session("read", now - 2 * hour, idleAt = 10, viewedAt = 10)),
         )
@@ -4297,7 +4362,7 @@ class SessionsViewModelTest {
 
     @Test
     fun `the review sends a read only after the undo window, and undo leaves the server untouched`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         val repository = FakeSessionRepository(
             listOf(
                 session("a", now - hour, idleAt = 20, viewedAt = 5),
@@ -4343,7 +4408,7 @@ class SessionsViewModelTest {
 
     @Test
     fun `undoing a read the server already has marks the session unread on this device, and closing sends held reads`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         val repository = FakeSessionRepository(
             listOf(session("a", now - hour, idleAt = 20, viewedAt = 5), session("b", now - 2 * hour, idleAt = 30)),
         )
@@ -4370,7 +4435,7 @@ class SessionsViewModelTest {
 
     @Test
     fun `a card waiting for a permission is never marked read from the review and opens its chat`() = runTest(main.testDispatcher) {
-        settings.settings.value = AppSettings(sessionAttention = true)
+        settings.settings.value = AppSettings(sessionListView = SessionListView.NeedsAttention)
         sessions.activeIds = setOf("today")
         val request = PermissionRequest("per", "today", "bash", listOf("git push"), null, canSave = false)
         chat.pendingPermissions = mapOf("today" to listOf(request))
@@ -4595,8 +4660,16 @@ private class FakeChat : ChatRepository {
         messageReads++
         return Result.success(emptyList())
     }
-    override suspend fun prompt(sessionId: String, text: String, delivery: PromptDelivery, attachments: List<PromptAttachment>) =
-        Result.success(Unit)
+    val prompts = mutableListOf<Pair<String, String>>()
+    val answers = mutableMapOf<String, Map<String, FormAnswer>>()
+    override suspend fun prompt(sessionId: String, text: String, delivery: PromptDelivery, attachments: List<PromptAttachment>): Result<Unit> {
+        prompts += sessionId to text
+        return Result.success(Unit)
+    }
+    override suspend fun replyForm(sessionId: String, formId: String, answers: Map<String, FormAnswer>): Result<Unit> {
+        this.answers[formId] = answers
+        return Result.success(Unit)
+    }
     override suspend fun interrupt(sessionId: String) = Result.success(Unit)
     override suspend fun switchAgent(sessionId: String, agent: String) = Result.success(Unit)
     override suspend fun switchModel(sessionId: String, model: ModelRef) = Result.success(Unit)

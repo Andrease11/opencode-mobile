@@ -37,7 +37,7 @@
     <string name="review_queue_open">Chat öffnen</string>
     <string name="review_queue_answer">Zum Antworten öffnen</string>
     <string name="review_queue_swipe_hint">Wischen, um als gelesen zu markieren oder für später aufzuheben</string>
-    <string name="review_queue_swipe_hint_waiting">Wischen, um für später aufzuheben</string>
+    <string name="review_queue_swipe_hint_waiting">← Behalten   ·   Aus Stapel nehmen →</string>
     <string name="review_queue_done_title">Fertig durchgesehen</string>
     <string name="review_queue_done_message">Jede durchgesehene Sitzung ist erledigt oder für später aufgehoben.</string>
     <plurals name="review_queue_done_read">
@@ -58,4 +58,10 @@
         <item quantity="other">%1$d für später aufgehobene Sitzungen durchgehen</item>
     </plurals>
     <string name="review_queue_mark_read_failed">Die Sitzung konnte nicht als gelesen markiert werden; sie bleibt ungelesen.</string>
+    <string name="review_queue_allow">Einmal erlauben</string>
+    <string name="review_queue_reject">Ablehnen</string>
+    <string name="review_queue_send">Antwort senden</string>
+    <string name="review_queue_message_send">Senden</string>
+    <string name="review_queue_message">Nachricht an den Chat…</string>
+    <string name="review_queue_dismiss">Aus Stapel nehmen</string>
 </resources>

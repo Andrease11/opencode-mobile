@@ -2,6 +2,8 @@ package io.github.beppe2880.opencodemobile.feature.sessions
 
 import androidx.compose.runtime.Immutable
 import io.github.beppe2880.opencodemobile.core.domain.Form
+import io.github.beppe2880.opencodemobile.core.domain.FormField
+import io.github.beppe2880.opencodemobile.core.domain.FormOption
 import io.github.beppe2880.opencodemobile.core.domain.Message
 import io.github.beppe2880.opencodemobile.core.domain.Part
 import io.github.beppe2880.opencodemobile.core.domain.PermissionRequest
@@ -82,7 +84,19 @@ internal fun attentionGroups(
 }
 
 /** What the user did with a card of the review. */
-enum class ReviewAction { Read, Later, Opened }
+enum class ReviewAction { Read, Later, Opened, Answered, Dismissed }
+
+sealed interface ReviewReply {
+    data class Permission(val request: PermissionRequest, val allowOnce: Boolean) : ReviewReply
+    data class Choice(val form: Form, val option: FormOption) : ReviewReply
+    data class Write(val text: String, val form: Form?) : ReviewReply
+}
+
+internal fun Form.quickField(): FormField.Text? =
+    (fields.singleOrNull() as? FormField.Text)?.takeIf {
+        it.conditions.isEmpty() && it.pattern == null &&
+            it.minLength == null && it.maxLength == null && presetAnswers.isEmpty()
+    }
 
 @Immutable
 data class ReviewStep(val sessionId: String, val action: ReviewAction)
@@ -101,7 +115,13 @@ data class ReviewDetail(
     val question: Form? = null,
     /** How many requests and questions wait in all. */
     val requests: Int = 0,
-)
+) {
+    /** A message must never turn into a form answer, or vice versa, as requests change. */
+    fun writableForm(sessionId: String): Form? = question?.takeIf { form ->
+        requests == 1 && form.sessionId == sessionId &&
+            form.quickField()?.let { it.custom || it.options.isEmpty() } == true
+    }
+}
 
 /**
  * The quick review: one card at a time from [queue], the sessions that needed the user when it
@@ -116,6 +136,8 @@ data class ReviewState(
     val sessions: Map<String, Session> = emptyMap(),
     val reasons: Map<String, AttentionReason> = emptyMap(),
     val details: Map<String, ReviewDetail> = emptyMap(),
+    val replying: String? = null,
+    val drafts: Map<Pair<String, String?>, String> = emptyMap(),
 ) {
     private val decided: Set<String> get() = steps.mapTo(HashSet()) { it.sessionId }
 
@@ -128,7 +150,7 @@ data class ReviewState(
     val next: String? get() = pending.getOrNull(1)
     val remaining: Int get() = pending.size
     val done: Boolean get() = pending.isEmpty()
-    val canUndo: Boolean get() = steps.isNotEmpty()
+    val canUndo: Boolean get() = replying == null && steps.isNotEmpty() && steps.last().action != ReviewAction.Answered
 
     fun count(action: ReviewAction): Int = steps.count { it.action == action }
 
@@ -141,6 +163,7 @@ data class ReviewState(
 
     /** Takes the last step back; its card is the current one again. */
     fun undo(): Pair<ReviewState, ReviewStep>? {
+        if (!canUndo) return null
         val last = steps.lastOrNull() ?: return null
         return copy(steps = steps.dropLast(1)) to last
     }

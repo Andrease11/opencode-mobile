@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
@@ -158,6 +159,7 @@ import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.Res
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_group_waiting
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_view_attention
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.review_queue_view_attention_count
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_all_projects
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_archive
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_archived
@@ -340,179 +342,188 @@ fun SessionsScreen(
         SessionsOverlays(state, onEvent)
         return
     }
-    Scaffold(
+    AttentionDrawer(
+        state = state,
+        enabled = !inDrawer && !showSearch && !state.selectionMode && state.attentionEnabled && !state.showsAttention,
+        onEvent = onEvent,
+        now = now,
         modifier = modifier.onSizeChanged { screenWidthPx = it.width },
-        containerColor = c.bgBase,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            Column {
-                if (state.selectionMode) {
-                    SelectionTopBar(state, onEvent)
-                } else {
-                    SessionsTopBar(
-                        state = state,
-                        onEvent = onEvent,
-                        demo = demo,
-                        closeEmptySearch = closeEmptySearch,
-                        onSearch = {
-                            if (closeEmptySearch) dismissSearchInput() else requestSearchFocus = true
-                        },
-                        onLeaveSearch = { if (showSearch) dismissSearchInput() },
-                        onOpenServers = onOpenServers,
-                    )
-                }
-                // Keep the current query visible even when the list header has scrolled away.
-                if (showSearch) {
-                    OcSearchField(
-                        value = state.query,
-                        onValueChange = { onEvent(SessionsEvent.QueryChanged(it)) },
-                        placeholder = stringResource(Res.string.sessions_search),
-                        modifier = Modifier
-                            .padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.xs)
-                            .testTag("sessions_search_field")
-                            .focusRequester(searchFocus)
-                            .onFocusChanged { searchFocused = it.isFocused },
-                        enabled = !state.selectionMode,
-                        keyboardActions = KeyboardActions(onSearch = { dismissSearchInput() }),
-                    )
-                }
-                // Above the list, so it never scrolls away: the only way out of a rejected sign-in.
-                val signInRejected = state.connection == ConnectionState.Unauthorized || state.connection == ConnectionState.AccessBlocked
-                if (!demo && !state.selectionMode && signInRejected && onSignInAgain != null) {
-                    val bannerModifier = Modifier.padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.xs)
-                    // The server on this phone has no password to renew: it is just not running.
-                    if (state.serverId == ThisDevice.SERVER_ID) {
-                        OcThisDeviceStopped(onOpen = onSignInAgain, modifier = bannerModifier)
+    ) { openWaiting ->
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = c.bgBase,
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                Column {
+                    if (state.selectionMode) {
+                        SelectionTopBar(state, onEvent)
                     } else {
-                        OcSignInExpired(
-                            onSignInAgain = onSignInAgain,
-                            accessBlocked = state.connection == ConnectionState.AccessBlocked,
-                            modifier = bannerModifier,
+                        SessionsTopBar(
+                            state = state,
+                            onEvent = onEvent,
+                            demo = demo,
+                            openWaiting = openWaiting,
+                            closeEmptySearch = closeEmptySearch,
+                            onSearch = {
+                                if (closeEmptySearch) dismissSearchInput() else requestSearchFocus = true
+                            },
+                            onLeaveSearch = { if (showSearch) dismissSearchInput() },
+                            onOpenServers = onOpenServers,
                         )
                     }
+                    // Keep the current query visible even when the list header has scrolled away.
+                    if (showSearch) {
+                        OcSearchField(
+                            value = state.query,
+                            onValueChange = { onEvent(SessionsEvent.QueryChanged(it)) },
+                            placeholder = stringResource(Res.string.sessions_search),
+                            modifier = Modifier
+                                .padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.xs)
+                                .testTag("sessions_search_field")
+                                .focusRequester(searchFocus)
+                                .onFocusChanged { searchFocused = it.isFocused },
+                            enabled = !state.selectionMode,
+                            keyboardActions = KeyboardActions(onSearch = { dismissSearchInput() }),
+                        )
+                    }
+                    // Above the list, so it never scrolls away: the only way out of a rejected sign-in.
+                    val signInRejected = state.connection == ConnectionState.Unauthorized || state.connection == ConnectionState.AccessBlocked
+                    if (!demo && !state.selectionMode && signInRejected && onSignInAgain != null) {
+                        val bannerModifier = Modifier.padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.xs)
+                        // The server on this phone has no password to renew: it is just not running.
+                        if (state.serverId == ThisDevice.SERVER_ID) {
+                            OcThisDeviceStopped(onOpen = onSignInAgain, modifier = bannerModifier)
+                        } else {
+                            OcSignInExpired(
+                                onSignInAgain = onSignInAgain,
+                                accessBlocked = state.connection == ConnectionState.AccessBlocked,
+                                modifier = bannerModifier,
+                            )
+                        }
+                    }
                 }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.windowInsetsPadding(WindowInsets.navigationBars)) },
-        floatingActionButton = {
-            if (!state.selectionMode && (!state.isEmpty || state.query.isNotEmpty() || state.directoryFilter != null || state.showsAttention)) {
-                val newLabel = stringResource(Res.string.sessions_new)
-                ExtendedFloatingActionButton(
-                    onClick = { onEvent(SessionsEvent.StartNewSession) },
-                    // Material clears the semantics of the (animated) text: the icon names the button.
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = newLabel) },
-                    text = { Text(newLabel) },
-                    containerColor = c.bgInverse,
-                    contentColor = c.textInverse,
-                    shape = RoundedCornerShape(OcRadius.lg),
-                    elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .testTag("sessions_new_button"),
-                )
-            }
-        },
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = { onEvent(SessionsEvent.Refresh) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            var listWidthPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
-            if (inDrawer && selectedSessionId != null) {
-                var revealed by remember(selectedSessionId) { mutableStateOf(false) }
-                LaunchedEffect(selectedSessionId, state.groups, state.loading) {
-                    if (revealed || state.loading || state.error != null) return@LaunchedEffect
-                    val index = sessionRowIndex(state.groups, selectedSessionId) ?: return@LaunchedEffect
-                    revealed = true
-                    // One item above, so the row is not stuck under the top edge.
-                    if (listState.layoutInfo.visibleItemsInfo.none { it.key == selectedSessionId }) listState.scrollToItem((index - 1).coerceAtLeast(0))
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState, Modifier.windowInsetsPadding(WindowInsets.navigationBars)) },
+            floatingActionButton = {
+                if (!state.selectionMode && (!state.isEmpty || state.query.isNotEmpty() || state.directoryFilter != null || state.showsAttention)) {
+                    val newLabel = stringResource(Res.string.sessions_new)
+                    ExtendedFloatingActionButton(
+                        onClick = { onEvent(SessionsEvent.StartNewSession) },
+                        // Material clears the semantics of the (animated) text: the icon names the button.
+                        icon = { Icon(Icons.Outlined.Add, contentDescription = newLabel) },
+                        text = { Text(newLabel) },
+                        containerColor = c.bgInverse,
+                        contentColor = c.textInverse,
+                        shape = RoundedCornerShape(OcRadius.lg),
+                        elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .testTag("sessions_new_button"),
+                    )
                 }
-            }
-            // Narrower than any phone: the list sits beside the chat.
-            val compact = with(LocalDensity.current) { listWidthPx.toDp() } < CompactListWidth
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().onSizeChanged { listWidthPx = it.width }.testTag("sessions_list"),
-                contentPadding = PaddingValues(bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            },
+        ) { padding ->
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = { onEvent(SessionsEvent.Refresh) },
+                modifier = Modifier.fillMaxSize().padding(padding),
             ) {
-                item(key = "header", contentType = "header") {
-                    // In the first item: a banner appearing later pushes the list down instead
-                    // of opening above the scroll position. Right above the chats.
-                    // Kept mounted while selecting, so removing it cannot move the rows under
-                    // the finger; only its controls are disabled.
-                    Column {
-                        state.sharing?.let { ShareChoice(it, onEvent) }
-                        ListHeader(state, onEvent, headerTop, enabled = !state.selectionMode, reviewable = !inDrawer)
-                        banner()
+                var listWidthPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+                if (inDrawer && selectedSessionId != null) {
+                    var revealed by remember(selectedSessionId) { mutableStateOf(false) }
+                    LaunchedEffect(selectedSessionId, state.groups, state.loading) {
+                        if (revealed || state.loading || state.error != null) return@LaunchedEffect
+                        val index = sessionRowIndex(state.groups, selectedSessionId) ?: return@LaunchedEffect
+                        revealed = true
+                        // One item above, so the row is not stuck under the top edge.
+                        if (listState.layoutInfo.visibleItemsInfo.none { it.key == selectedSessionId }) listState.scrollToItem((index - 1).coerceAtLeast(0))
                     }
                 }
-                when {
-                    state.loading -> skeletonItems()
-                    state.error != null -> item(key = "error") {
-                        OcErrorState(
-                            title = stringResource(Res.string.sessions_error_title),
-                            message = state.error.resolve(),
-                            onRetry = { onEvent(SessionsEvent.Refresh) },
-                            retryTestTag = "sessions_retry_button",
-                        )
+                // Narrower than any phone: the list sits beside the chat.
+                val compact = with(LocalDensity.current) { listWidthPx.toDp() } < CompactListWidth
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().onSizeChanged { listWidthPx = it.width }.testTag("sessions_list"),
+                    contentPadding = PaddingValues(bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                ) {
+                    item(key = "header", contentType = "header") {
+                        // In the first item: a banner appearing later pushes the list down instead
+                        // of opening above the scroll position. Right above the chats.
+                        // Kept mounted while selecting, so removing it cannot move the rows under
+                        // the finger; only its controls are disabled.
+                        Column {
+                            state.sharing?.let { ShareChoice(it, onEvent) }
+                            ListHeader(state, onEvent, headerTop, enabled = !state.selectionMode, reviewable = !inDrawer)
+                            banner()
+                        }
                     }
-                    state.isEmpty -> item(key = "empty") { EmptyContent(state, onEvent) }
-                    else -> state.groups.forEach { group ->
-                        item(key = "group-${group.bucket}", contentType = "group") {
-                            if (group.bucket == DayBucket.Unread) {
-                                UnreadGroupHeader(group.sessions.size, state.markingAllRead, state.selectionMode, onEvent)
-                            } else if (group.bucket == DayBucket.Waiting) {
-                                OcSectionHeader(
-                                    stringResource(Res.string.review_queue_group_waiting, group.sessions.size),
-                                    Modifier.padding(top = OcSpacing.sm).testTag("sessions_group_waiting"),
-                                )
-                            } else {
-                                OcSectionHeader(
-                                    stringResource(group.bucket.label()),
-                                    Modifier.padding(top = OcSpacing.sm).testTag("sessions_group_${group.bucket.name.lowercase()}"),
+                    when {
+                        state.loading -> skeletonItems()
+                        state.error != null -> item(key = "error") {
+                            OcErrorState(
+                                title = stringResource(Res.string.sessions_error_title),
+                                message = state.error.resolve(),
+                                onRetry = { onEvent(SessionsEvent.Refresh) },
+                                retryTestTag = "sessions_retry_button",
+                            )
+                        }
+                        state.isEmpty -> item(key = "empty") { EmptyContent(state, onEvent) }
+                        else -> state.groups.forEach { group ->
+                            item(key = "group-${group.bucket}", contentType = "group") {
+                                if (group.bucket == DayBucket.Unread) {
+                                    UnreadGroupHeader(group.sessions.size, state.markingAllRead, state.selectionMode, onEvent)
+                                } else if (group.bucket == DayBucket.Waiting) {
+                                    OcSectionHeader(
+                                        stringResource(Res.string.review_queue_group_waiting, group.sessions.size),
+                                        Modifier.padding(top = OcSpacing.sm).testTag("sessions_group_waiting"),
+                                    )
+                                } else {
+                                    OcSectionHeader(
+                                        stringResource(group.bucket.label()),
+                                        Modifier.padding(top = OcSpacing.sm).testTag("sessions_group_${group.bucket.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                            items(group.sessions, key = { it.id }, contentType = { "session" }) { session ->
+                                val pinned = session.id in state.pinned
+                                SessionRow(
+                                    session = session,
+                                    running = session.id in state.running,
+                                    selected = session.id == selectedSessionId,
+                                    selectionMode = state.selectionMode,
+                                    checked = session.id in state.selection,
+                                    now = now,
+                                    onClick = {
+                                        if (state.selectionMode) {
+                                            onEvent(SessionsEvent.ToggleSelection(session.id))
+                                        } else {
+                                            // The split view keeps the list, and the keyboard would cover the chat.
+                                            if (searchFocused) dismissSearchInput()
+                                            onEvent(SessionsEvent.Open(session.id))
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (state.selectionMode) {
+                                            onEvent(SessionsEvent.ToggleSelection(session.id))
+                                        } else {
+                                            onEvent(SessionsEvent.StartSelection(session.id))
+                                        }
+                                    },
+                                    onSwipeDelete = { onEvent(SessionsEvent.RequestDelete(session)) },
+                                    modifier = Modifier.animateItem().swipeToWaiting(openWaiting).editable(SettingsPart.SessionRows, LocalEditMode.current),
+                                    compact = compact,
+                                    work = if (state.showRunningWork) state.work[session.id] ?: RunningWork() else null,
+                                    swipeToDelete = !inDrawer && !state.selectionMode,
+                                    pinned = pinned,
+                                    muted = session.id in state.muted,
+                                    onTogglePin = { onEvent(SessionsEvent.SetPinned(session.id, !pinned)) },
+                                    waiting = state.waiting[session.id],
+                                    showUnread = state.unreadSessions != UnreadSessions.Off,
+                                    markedUnread = session.id in state.manualUnread,
+                                    draft = state.drafts[session.id],
+                                    provisional = state.provisional,
                                 )
                             }
-                        }
-                        items(group.sessions, key = { it.id }, contentType = { "session" }) { session ->
-                            val pinned = session.id in state.pinned
-                            SessionRow(
-                                session = session,
-                                running = session.id in state.running,
-                                selected = session.id == selectedSessionId,
-                                selectionMode = state.selectionMode,
-                                checked = session.id in state.selection,
-                                now = now,
-                                onClick = {
-                                    if (state.selectionMode) {
-                                        onEvent(SessionsEvent.ToggleSelection(session.id))
-                                    } else {
-                                        // The split view keeps the list, and the keyboard would cover the chat.
-                                        if (searchFocused) dismissSearchInput()
-                                        onEvent(SessionsEvent.Open(session.id))
-                                    }
-                                },
-                                onLongClick = {
-                                    if (state.selectionMode) {
-                                        onEvent(SessionsEvent.ToggleSelection(session.id))
-                                    } else {
-                                        onEvent(SessionsEvent.StartSelection(session.id))
-                                    }
-                                },
-                                onSwipeDelete = { onEvent(SessionsEvent.RequestDelete(session)) },
-                                modifier = Modifier.animateItem().editable(SettingsPart.SessionRows, LocalEditMode.current),
-                                compact = compact,
-                                work = if (state.showRunningWork) state.work[session.id] ?: RunningWork() else null,
-                                swipeToDelete = !inDrawer && !state.selectionMode,
-                                pinned = pinned,
-                                muted = session.id in state.muted,
-                                onTogglePin = { onEvent(SessionsEvent.SetPinned(session.id, !pinned)) },
-                                waiting = state.waiting[session.id],
-                                showUnread = state.unreadSessions != UnreadSessions.Off,
-                                markedUnread = session.id in state.manualUnread,
-                                draft = state.drafts[session.id],
-                                provisional = state.provisional,
-                            )
                         }
                     }
                 }
@@ -539,6 +550,7 @@ private fun SessionsTopBar(
     state: SessionsState,
     onEvent: (SessionsEvent) -> Unit,
     demo: Boolean,
+    openWaiting: (() -> Unit)?,
     closeEmptySearch: Boolean,
     onSearch: () -> Unit,
     onLeaveSearch: () -> Unit,
@@ -586,6 +598,22 @@ private fun SessionsTopBar(
             }
         },
         actions = {
+            if (openWaiting != null) {
+                Box {
+                    OcIconButton(
+                        icon = Icons.Outlined.Notifications,
+                        contentDescription = stringResource(Res.string.review_queue_view_attention_count, state.attentionCount),
+                        onClick = openWaiting,
+                        modifier = Modifier.testTag("sessions_waiting_button"),
+                    )
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 9.dp)
+                            .size(12.dp).clip(CircleShape).background(OcTheme.colors.bgBase)
+                            .padding(2.dp).clip(CircleShape)
+                            .background(if (state.waitingCount > 0) OcTheme.colors.warning.fg else OcTheme.colors.bgAccent),
+                    )
+                }
+            }
             FilterAction(state) {
                 onLeaveSearch()
                 onEvent(SessionsEvent.OpenFilters)
@@ -831,7 +859,7 @@ private fun ListHeader(
         top()
         ProjectBar(state, onEvent, enabled)
         // A search looks through every session: the view does not apply to it.
-        if (state.query.isBlank() && state.attentionEnabled) AttentionBar(state, onEvent, enabled, reviewable)
+        if (state.showsAttention && state.attentionEnabled) AttentionBar(state, onEvent, enabled, reviewable)
         if (state.filters.isActive) ActiveFilterSummary(state, onEvent, enabled)
     }
 }

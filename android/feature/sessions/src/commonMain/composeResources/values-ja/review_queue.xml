@@ -34,7 +34,7 @@
     <string name="review_queue_open">チャットを開く</string>
     <string name="review_queue_answer">開いて回答</string>
     <string name="review_queue_swipe_hint">スワイプで既読にするか後で確認</string>
-    <string name="review_queue_swipe_hint_waiting">スワイプで後で確認</string>
+    <string name="review_queue_swipe_hint_waiting">← 通知を残す   ·   一覧から外す →</string>
     <string name="review_queue_done_title">確認完了</string>
     <string name="review_queue_done_message">確認したセッションはすべて対応済みか後回しになっています。</string>
     <plurals name="review_queue_done_read">
@@ -51,4 +51,10 @@
         <item quantity="other">後回しにした %1$d 件のセッションを確認</item>
     </plurals>
     <string name="review_queue_mark_read_failed">セッションを既読にできませんでした。未読のままです。</string>
+    <string name="review_queue_allow">今回のみ許可</string>
+    <string name="review_queue_reject">拒否</string>
+    <string name="review_queue_send">回答を送信</string>
+    <string name="review_queue_message_send">送信</string>
+    <string name="review_queue_message">チャットにメッセージ…</string>
+    <string name="review_queue_dismiss">一覧から外す</string>
 </resources>

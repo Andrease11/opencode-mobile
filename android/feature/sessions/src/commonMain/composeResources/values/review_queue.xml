@@ -37,7 +37,7 @@
     <string name="review_queue_open">Open chat</string>
     <string name="review_queue_answer">Open to answer</string>
     <string name="review_queue_swipe_hint">Swipe to mark read or leave for later</string>
-    <string name="review_queue_swipe_hint_waiting">Swipe to leave for later</string>
+    <string name="review_queue_swipe_hint_waiting">← Keep alert   ·   Remove from stack →</string>
     <string name="review_queue_done_title">Review done</string>
     <string name="review_queue_done_message">Every session you reviewed is handled or saved for later.</string>
     <plurals name="review_queue_done_read">
@@ -58,4 +58,10 @@
         <item quantity="other">Review %1$d sessions left for later</item>
     </plurals>
     <string name="review_queue_mark_read_failed">Could not mark the session read; it stays unread.</string>
+    <string name="review_queue_allow">Allow once</string>
+    <string name="review_queue_reject">Reject</string>
+    <string name="review_queue_send">Send answer</string>
+    <string name="review_queue_message_send">Send</string>
+    <string name="review_queue_message">Message to chat…</string>
+    <string name="review_queue_dismiss">Remove from stack</string>
 </resources>

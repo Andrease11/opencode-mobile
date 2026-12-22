@@ -111,7 +111,7 @@ class SettingOptionsTest {
         // is the default), when the app lock asks again (the lock is off), the view Needs attention opens on (off)
         // and the wait of the prompt buttons (they do not hide).
         val cloudVoice = VOICE_OPTIONS - SettingOption.Dictation - SettingOption.VoiceMode
-        val offByDefault = cloudVoice + APP_LOCK_OPTIONS - SettingOption.AppLock + SettingOption.SessionListView + SettingOption.PromptHideIdleDelay
+        val offByDefault = cloudVoice + APP_LOCK_OPTIONS - SettingOption.AppLock + SettingOption.PromptHideIdleDelay
         assertTrue(SettingOption.entries.filter { it.supported && it !in offByDefault }.all { it.appliesTo(defaults) })
         assertTrue(offByDefault.none { it in APP_LOCK_OPTIONS && it.appliesTo(defaults) })
         assertTrue(APP_LOCK_OPTIONS.all { it.appliesTo(AppSettings(appLock = true)) })
@@ -120,8 +120,8 @@ class SettingOptionsTest {
         assertFalse(SettingOption.VoiceMode.appliesTo(AppSettings(dictation = false)))
         assertFalse(SettingOption.VoiceKey.appliesTo(AppSettings(dictation = false, voiceEngine = VoiceEngine.Cloud)))
         assertFalse(SettingOption.ShareOpens.appliesTo(AppSettings(showInShareMenu = false)))
-        assertFalse(SettingOption.SessionListView.appliesTo(defaults))
-        assertTrue(SettingOption.SessionListView.appliesTo(AppSettings(sessionAttention = true)))
+        assertTrue(SettingOption.SessionListView.appliesTo(defaults))
+        assertFalse(SettingOption.SessionListView.appliesTo(AppSettings(sessionAttention = false)))
         assertFalse(SettingOption.HeaderStyle.appliesTo(AppSettings(chatHeaderLine = ChatHeaderLine.Folder)))
         assertTrue(SettingOption.HeaderStyle.appliesTo(defaults))
         assertFalse(SettingOption.LiveThinking.appliesTo(AppSettings(followRunningTools = false)))

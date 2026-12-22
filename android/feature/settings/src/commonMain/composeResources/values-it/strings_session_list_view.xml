@@ -1,6 +1,6 @@
 <resources>
-    <string name="settings_session_attention">Da controllare e Tutte</string>
-    <string name="settings_session_attention_sub">L'elenco offre Da controllare, Tutte e Rivedi; disattivato, mostra ogni sessione in modo semplice</string>
+    <string name="settings_session_attention">In attesa di te</string>
+    <string name="settings_session_attention_sub">La campanella mostra prima i permessi e le domande in sospeso, poi le risposte non lette.</string>
     <string name="settings_session_list_view">Sessioni mostrate</string>
     <string name="settings_session_list_view_attention">Da controllare</string>
     <string name="settings_session_list_view_all">Tutte</string>

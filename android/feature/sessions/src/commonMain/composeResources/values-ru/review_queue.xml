@@ -43,7 +43,7 @@
     <string name="review_queue_open">Открыть чат</string>
     <string name="review_queue_answer">Открыть, чтобы ответить</string>
     <string name="review_queue_swipe_hint">Смахните, чтобы отметить прочитанным или отложить</string>
-    <string name="review_queue_swipe_hint_waiting">Смахните, чтобы отложить</string>
+    <string name="review_queue_swipe_hint_waiting">← Оставить   ·   Убрать из стопки →</string>
     <string name="review_queue_done_title">Просмотр завершён</string>
     <string name="review_queue_done_message">Каждая просмотренная сессия обработана или отложена.</string>
     <plurals name="review_queue_done_read">
@@ -72,4 +72,10 @@
         <item quantity="other">Просмотреть %1$d отложенной сессии</item>
     </plurals>
     <string name="review_queue_mark_read_failed">Не удалось отметить сессию прочитанной; она остаётся непрочитанной.</string>
+    <string name="review_queue_allow">Разрешить один раз</string>
+    <string name="review_queue_reject">Отклонить</string>
+    <string name="review_queue_send">Отправить ответ</string>
+    <string name="review_queue_message_send">Отправить</string>
+    <string name="review_queue_message">Сообщение в чат…</string>
+    <string name="review_queue_dismiss">Убрать из стопки</string>
 </resources>

@@ -37,7 +37,7 @@
     <string name="review_queue_open">Abrir chat</string>
     <string name="review_queue_answer">Abrir para responder</string>
     <string name="review_queue_swipe_hint">Desliza para marcar como leída o dejar para más tarde</string>
-    <string name="review_queue_swipe_hint_waiting">Desliza para dejar para más tarde</string>
+    <string name="review_queue_swipe_hint_waiting">← Mantener aviso   ·   Quitar de la pila →</string>
     <string name="review_queue_done_title">Revisión terminada</string>
     <string name="review_queue_done_message">Cada sesión revisada está atendida o guardada para más tarde.</string>
     <plurals name="review_queue_done_read">
@@ -58,4 +58,10 @@
         <item quantity="other">Revisar %1$d sesiones dejadas para más tarde</item>
     </plurals>
     <string name="review_queue_mark_read_failed">No se pudo marcar la sesión como leída; sigue sin leer.</string>
+    <string name="review_queue_allow">Permitir una vez</string>
+    <string name="review_queue_reject">Rechazar</string>
+    <string name="review_queue_send">Enviar respuesta</string>
+    <string name="review_queue_message_send">Enviar</string>
+    <string name="review_queue_message">Mensaje al chat…</string>
+    <string name="review_queue_dismiss">Quitar de la pila</string>
 </resources>

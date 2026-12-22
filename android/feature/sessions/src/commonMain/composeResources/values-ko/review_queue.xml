@@ -34,7 +34,7 @@
     <string name="review_queue_open">채팅 열기</string>
     <string name="review_queue_answer">열어서 답하기</string>
     <string name="review_queue_swipe_hint">스와이프하여 읽음으로 표시하거나 나중으로 미루기</string>
-    <string name="review_queue_swipe_hint_waiting">스와이프하여 나중으로 미루기</string>
+    <string name="review_queue_swipe_hint_waiting">← 알림 유지   ·   목록에서 제거 →</string>
     <string name="review_queue_done_title">검토 완료</string>
     <string name="review_queue_done_message">검토한 모든 세션을 처리했거나 나중으로 미뤘습니다.</string>
     <plurals name="review_queue_done_read">
@@ -51,4 +51,10 @@
         <item quantity="other">나중으로 미룬 세션 %1$d개 검토</item>
     </plurals>
     <string name="review_queue_mark_read_failed">세션을 읽음으로 표시하지 못했습니다. 읽지 않은 상태로 남습니다.</string>
+    <string name="review_queue_allow">한 번 허용</string>
+    <string name="review_queue_reject">거부</string>
+    <string name="review_queue_send">답변 보내기</string>
+    <string name="review_queue_message_send">보내기</string>
+    <string name="review_queue_message">채팅에 메시지 보내기…</string>
+    <string name="review_queue_dismiss">목록에서 제거</string>
 </resources>
